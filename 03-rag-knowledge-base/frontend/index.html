@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG 知识库 — 语义检索问答</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Figtree:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F3ED;
+  --surface:#FFFCF7;
+  --surface2:#F0EBE2;
+  --surface3:#E6DFD3;
+  --border:#D9CFC0;
+  --text:#2C2418;
+  --text2:#7A6F5E;
+  --text3:#A89D8A;
+  --accent:#8B5E3C;
+  --accent2:#A67B5B;
+  --accent-glow:rgba(139,94,60,0.12);
+  --gold:#C8A569;
+  --radius:10px;
+  --radius-sm:6px;
+  --radius-lg:16px;
+  --shadow:0 2px 24px rgba(44,36,24,0.08);
+  --font-display:'DM Serif Display',Georgia,serif;
+  --font-body:'Figtree',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --ease:0.35s cubic-bezier(0.4,0,0.2,1);
+}
+.dark{
+  --bg:#1A1612;
+  --surface:#242018;
+  --surface2:#2E2A20;
+  --surface3:#3C362A;
+  --border:#4A4436;
+  --text:#E8E0D4;
+  --text2:#9A8F7C;
+  --text3:#6E6554;
+  --accent:#C8A569;
+  --accent2:#B89264;
+  --accent-glow:rgba(200,165,105,0.15);
+  --shadow:0 2px 24px rgba(0,0,0,0.3);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);transition:background var(--ease),color var(--ease)}
+#app{display:flex;height:100vh}
+
+/* SIDEBAR */
+.sidebar{width:280px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:background var(--ease),border var(--ease)}
+.sidebar-header{padding:20px 18px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.sidebar-header h1{font-family:var(--font-display);font-size:17px;font-weight:400;letter-spacing:-0.3px}
+.sidebar-header h1 em{font-style:italic;color:var(--accent)}
+
+.upload-area{
+  margin:14px 14px 8px;padding:14px;border:2px dashed var(--border);
+  border-radius:var(--radius);text-align:center;cursor:pointer;
+  transition:all var(--ease);position:relative;
+}
+.upload-area:hover{border-color:var(--accent);background:var(--accent-glow)}
+.upload-area.dragover{border-color:var(--accent);background:var(--accent-glow);transform:scale(1.02)}
+.upload-area input{display:none}
+.upload-area .icon{font-size:22px;margin-bottom:6px}
+.upload-area p{font-size:12px;color:var(--text2)}
+.upload-area .hint{font-size:11px;color:var(--text3);margin-top:4px}
+
+.doc-list{flex:1;overflow-y:auto;padding:4px 10px}
+.doc-list::-webkit-scrollbar{width:4px}
+.doc-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.doc-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);cursor:default;transition:all var(--ease);font-size:13px}
+.doc-item:hover{background:var(--surface2)}
+.doc-item .dot{font-size:14px}
+.doc-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-item .count{font-size:11px;font-family:var(--font-mono);color:var(--text3);background:var(--surface2);padding:1px 8px;border-radius:10px}
+.doc-list .empty-msg{padding:20px;text-align:center;color:var(--text3);font-size:13px;font-style:italic}
+
+.sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.sidebar-footer .stat{font-size:11px;color:var(--text3);font-family:var(--font-mono)}
+.theme-btn{width:30px;height:30px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all var(--ease)}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.top-bar{display:flex;align-items:center;gap:10px;padding:16px 24px;border-bottom:1px solid var(--border);flex-shrink:0}
+.top-bar .welcome{font-family:var(--font-display);font-size:15px;color:var(--text2)}
+.top-bar .welcome strong{color:var(--text);font-weight:400}
+
+.chat-area{flex:1;overflow-y:auto;padding:20px 24px 0}
+.chat-area::-webkit-scrollbar{width:5px}
+.chat-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.chat-inner{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding-bottom:16px}
+
+/* EMPTY */
+.empty-state{text-align:center;padding:60px 20px 40px}
+.empty-state .glyph{font-size:52px;font-family:var(--font-display);color:var(--accent);opacity:0.5;margin-bottom:12px}
+.empty-state h2{font-family:var(--font-display);font-size:20px;font-weight:400;margin-bottom:6px}
+.empty-state p{color:var(--text2);font-size:13px;max-width:360px;margin:0 auto;line-height:1.6}
+
+/* ANSWER CARD */
+.answer-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px 28px;animation:cardIn 0.4s ease-out}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.answer-card .query-label{font-size:12px;color:var(--text3);font-family:var(--font-mono);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px}
+.answer-card .query-text{font-family:var(--font-display);font-size:18px;color:var(--text);margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);line-height:1.4}
+.answer-card .answer-body{font-size:14px;line-height:1.75;color:var(--text)}
+.answer-card .answer-body p{margin-bottom:10px}
+.answer-card .answer-body p:last-child{margin-bottom:0}
+.answer-card .answer-body code{font-family:var(--font-mono);font-size:13px;background:var(--surface2);padding:1px 6px;border-radius:4px}
+.answer-card .answer-body pre{background:var(--surface2);padding:14px;border-radius:var(--radius-sm);overflow-x:auto;margin:10px 0;border:1px solid var(--border);font-size:13px}
+
+/* SOURCES */
+.sources-section{margin-top:16px}
+.sources-title{font-size:12px;color:var(--text3);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.sources-grid{display:flex;flex-wrap:wrap;gap:8px}
+.source-chip{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);font-size:12px;color:var(--text2);cursor:pointer;transition:all var(--ease)}
+.source-chip:hover{background:var(--accent-glow);border-color:var(--accent);color:var(--accent)}
+.source-chip .page{font-family:var(--font-mono);font-size:11px;color:var(--text3)}
+.source-preview{position:fixed;bottom:80px;right:40px;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);z-index:100;font-size:13px;line-height:1.5;display:none}
+.source-preview.show{display:block;animation:cardIn 0.25s ease-out}
+.source-preview .snippet{color:var(--text2);margin-top:4px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+
+/* METRICS */
+.metrics-bar{display:flex;gap:16px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.metrics-bar .metric{font-size:11px;font-family:var(--font-mono);color:var(--text3);display:flex;align-items:center;gap:4px}
+
+/* INPUT */
+.input-area{padding:16px 24px 20px;border-top:1px solid var(--border);flex-shrink:0}
+.input-wrap{max-width:720px;margin:0 auto;display:flex;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px;transition:border-color var(--ease)}
+.input-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.input-wrap textarea{flex:1;background:transparent;border:none;outline:none;resize:none;padding:10px 14px;min-height:46px;max-height:120px;font-family:var(--font-body);font-size:14px;color:var(--text);line-height:1.5}
+.input-wrap textarea::placeholder{color:var(--text3)}
+.input-wrap .q-btn{width:42px;height:42px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:var(--surface);cursor:pointer;font-size:18px;transition:all var(--ease);flex-shrink:0;align-self:flex-end}
+.input-wrap .q-btn:hover{background:var(--accent2);transform:scale(1.03)}
+.input-wrap .q-btn:disabled{opacity:0.35;cursor:not-allowed;transform:none}
+
+/* LOADING */
+.loading-dots{display:flex;align-items:center;justify-content:center;padding:24px;gap:6px}
+.loading-dots span{width:8px;height:8px;border-radius:50%;background:var(--accent);opacity:0.3;animation:dotPulse 1.4s infinite both}
+.loading-dots span:nth-child(2){animation-delay:0.16s}
+.loading-dots span:nth-child(3){animation-delay:0.32s}
+@keyframes dotPulse{0%,80%,100%{opacity:0.3;transform:scale(0.8)}40%{opacity:1;transform:scale(1.2)}}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:50;transform:translateX(-100%);transition:transform 0.3s}
+  .sidebar.open{transform:translateX(0)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h1>知识<em>库</em></h1>
+      <span style="font-size:11px;color:var(--text3);font-family:var(--font-mono)">RAG</span>
+    </div>
+    <div class="upload-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <div class="icon">📄</div>
+      <p>上传文档</p>
+      <div class="hint">PDF · TXT · Markdown</div>
+      <input type="file" id="fileInput" accept=".pdf,.txt,.md" onchange="handleUpload(this.files[0])">
+    </div>
+    <div class="doc-list" id="docList">
+      <div class="empty-msg">暂无文档，请上传</div>
+    </div>
+    <div class="sidebar-footer">
+      <span class="stat" id="statsDisplay">0 chunks</span>
+      <button class="theme-btn" onclick="toggleTheme()">🌓</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="top-bar">
+      <button onclick="document.getElementById('sidebar').classList.toggle('open')" style="background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;padding:4px;display:none" class="sidebar-toggle">☰</button>
+      <span class="welcome"><strong>知识</strong> 库</span>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="chat-inner" id="chatInner">
+        <div class="empty-state" id="emptyState">
+          <div class="glyph">RAG</div>
+          <h2>知识库问答</h2>
+          <p>上传文档建立知识库，然后通过自然语言查询。答案将基于文档内容生成并附带来源引用。</p>
+        </div>
+        <div id="answersContainer"></div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrap">
+        <textarea id="queryInput" rows="1" placeholder="输入问题，从已上传的文档中查找答案..." onkeydown="if(e=>e.key==='Enter'&&!e.shiftKey){e.preventDefault();submitQuery()}" oninput="autoResize(this)"></textarea>
+        <button class="q-btn" id="qBtn" onclick="submitQuery()">→</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let isQuerying = false;
+
+// ===== API =====
+const API_BASE = 'http://localhost:8002';
+
+async function api(url, opts={}) {
+  const res = await fetch(API_BASE + url, opts);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+// ===== UPLOAD =====
+async function handleUpload(file) {
+  if (!file) return;
+  const form = new FormData();
+  form.append('file', file);
+  const btn = document.querySelector('.upload-area');
+  btn.innerHTML = '<div style="font-size:14px;color:var(--accent)">⏳ Indexing...</div>';
+  try {
+    const data = await api('/upload', {method:'POST', body: form});
+    btn.innerHTML = `<div style="font-size:13px;color:var(--accent)">✓ ${data.filename} (${data.chunks} 个分块)</div>`;
+    setTimeout(() => {
+      btn.innerHTML = `<div class="icon">📄</div><p>上传文档</p><div class="hint">PDF · TXT · Markdown</div>`;
+    }, 2000);
+    loadStats();
+  } catch(e) {
+    btn.innerHTML = `<div style="font-size:13px;color:#c0392b">⚠️ ${e.message}</div>`;
+  }
+}
+
+// ===== DRAG & DROP =====
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleUpload(e.dataTransfer.files[0]);
+});
+
+// ===== QUERY =====
+async function submitQuery() {
+  const input = document.getElementById('queryInput');
+  const text = input.value.trim();
+  if (!text || isQuerying) return;
+  isQuerying = true;
+  document.getElementById('qBtn').disabled = true;
+  document.getElementById('emptyState')?.classList.add('hidden');
+
+  const container = document.getElementById('answersContainer');
+  // Loading
+  const loadEl = document.createElement('div');
+  loadEl.className = 'loading-dots';
+  loadEl.innerHTML = '<span></span><span></span><span></span>';
+  container.appendChild(loadEl);
+  container.scrollIntoView({behavior:'smooth', block:'end'});
+
+  try {
+    const data = await api('/query', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({query: text, top_k: 5}),
+    });
+    loadEl.remove();
+    renderAnswer(text, data);
+  } catch(e) {
+    loadEl.remove();
+    const errEl = document.createElement('div');
+    errEl.className = 'answer-card';
+    errEl.innerHTML = `<div style="color:#c0392b;font-size:14px">⚠️ ${e.message}</div>`;
+    container.appendChild(errEl);
+  }
+
+  isQuerying = false;
+  document.getElementById('qBtn').disabled = false;
+  input.value = '';
+  autoResize(input);
+}
+
+// ===== RENDER =====
+function renderAnswer(query, data) {
+  const container = document.getElementById('answersContainer');
+  const html = `
+    <div class="answer-card">
+      <div class="query-label">问题</div>
+      <div class="query-text">${escapeHtml(query)}</div>
+      <div class="answer-body">${renderMarkdown(data.answer)}</div>
+      ${data.sources && data.sources.length ? `
+      <div class="sources-section">
+        <div class="sources-title">📚 引用来源 (${data.sources.length})</div>
+        <div class="sources-grid">
+          ${data.sources.map(s => `
+            <div class="source-chip" onclick="showSourcePreview(this, \`${escapeHtml(s.snippet)}\`)">
+              ${escapeHtml(s.filename)}
+              ${s.page ? `<span class="page">p.${s.page}</span>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>` : ''}
+      <div class="metrics-bar">
+        <span class="metric">⏱ retrieval ${data.retrieval_time_ms || 0}ms</span>
+        <span class="metric">⚡ generation ${data.generation_time_ms || 0}ms</span>
+      </div>
+    </div>
+  `;
+  container.insertAdjacentHTML('beforeend', html);
+  container.lastElementChild.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+let previewTimeout;
+function showSourcePreview(el, snippet) {
+  document.querySelectorAll('.source-preview').forEach(p => p.remove());
+  const preview = document.createElement('div');
+  preview.className = 'source-preview show';
+  preview.innerHTML = `<div style="font-size:11px;color:var(--text3);margin-bottom:4px">原文片段</div>
+    <div class="snippet">${snippet}</div>
+    <div style="font-size:10px;color:var(--text3);margin-top:6px;text-align:right">click to close</div>`;
+  preview.onclick = () => preview.remove();
+  document.body.appendChild(preview);
+  clearTimeout(previewTimeout);
+  previewTimeout = setTimeout(() => preview.remove(), 5000);
+}
+
+// ===== THEME =====
+let isDark = localStorage.getItem('rag-theme') === 'dark' || false;
+if (isDark) document.documentElement.classList.add('dark');
+
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.classList.toggle('dark', isDark);
+  localStorage.setItem('rag-theme', isDark ? 'dark' : 'light');
+}
+
+// ===== STATS =====
+async function loadStats() {
+  try {
+    const data = await api('/stats');
+    document.getElementById('statsDisplay').textContent = `${data.chunks || 0} 个分块 · ${data.documents || 0} 个文档`;
+
+    const list = document.getElementById('docList');
+    if (data.filenames && data.filenames.length) {
+      list.innerHTML = data.filenames.map(f => `
+        <div class="doc-item">
+          <span class="dot">📄</span>
+          <span class="name">${f}</span>
+        </div>
+      `).join('');
+    } else {
+      list.innerHTML = '<div class="empty-msg">No documents indexed yet</div>';
+    }
+  } catch(e) { /* server not ready */ }
+}
+
+// ===== UTILS =====
+function escapeHtml(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderMarkdown(text) {
+  if (!text) return '';
+  let s = escapeHtml(text);
+  s = s.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--accent)">$1</a>');
+  s = s.replace(/\n/g, '<br>');
+  return s;
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+document.getElementById('queryInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitQuery(); }
+});
+
+// ===== INIT =====
+loadStats();
+fetch(API_BASE + '/health').catch(() => {});
+</script>
+</body>
+</html>

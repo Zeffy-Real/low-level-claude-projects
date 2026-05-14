@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(frontend-design)",
+      "Bash(pip install *)",
+      "Bash(python -m playwright install chromium)",
+      "Bash(python -c ' *)",
+      "Bash(SET OPENAI_API_KEY=sk-test-placeholder)",
+      "Bash(python main.py)",
+      "Bash(curl -s http://localhost:8000/health)",
+      "Bash(OPENAI_API_KEY=sk-test-placeholder python main.py)",
+      "Bash(echo \"Server PID: $!\")",
+      "Bash(curl -s http://localhost:8000/tools)",
+      "Bash(python -m json.tool)",
+      "Bash(curl -s -X POST http://localhost:8000/chat -H 'Content-Type: application/json' -d '{\"message\":\"hello\",\"stream\":false}')",
+      "Bash(curl -s http://localhost:8000/usage)",
+      "Bash(python *)",
+      "Bash(pip show *)",
+      "Bash(OPENAI_API_KEY=sk-test python -m 01-ai-assistant-tooluse.backend.main)",
+      "Bash(wait)",
+      "Bash(gh auth *)",
+      "Bash(git init *)",
+      "Bash(git add *)"
+    ]
+  }
+}

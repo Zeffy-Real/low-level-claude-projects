@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 简历优化器</title>
+<style>
+  /* ============ Reset & Variables ============ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f4f5f9;
+    --surface: #ffffff;
+    --surface2: #f8f9fc;
+    --text: #1a1b2e;
+    --text2: #6b7280;
+    --primary: #4361ee;
+    --primary-hover: #3651d4;
+    --primary-light: #eef1ff;
+    --success: #10b981;
+    --success-light: #ecfdf5;
+    --danger: #ef4444;
+    --danger-light: #fef2f2;
+    --warning: #f59e0b;
+    --border: #e5e7eb;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+    --radius: 12px;
+    --font: 'Inter', system-ui, -apple-system, sans-serif;
+    --transition: .25s ease;
+  }
+  [data-theme="dark"] {
+    --bg: #0f111a;
+    --surface: #1a1b2e;
+    --surface2: #222438;
+    --text: #e8e9f0;
+    --text2: #9ca3af;
+    --primary: #6366f1;
+    --primary-hover: #818cf8;
+    --primary-light: #1e1f3a;
+    --success: #34d399;
+    --success-light: #1a2e2a;
+    --danger: #f87171;
+    --danger-light: #2e1a1a;
+    --border: #2a2b3e;
+    --shadow: 0 1px 3px rgba(0,0,0,.3);
+  }
+
+  html { font-size: 16px; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    transition: background var(--transition), color var(--transition);
+  }
+  h1, h2, h3, h4 { line-height: 1.3; font-weight: 600; }
+  button {
+    cursor: pointer; font-family: inherit; border: none; outline: none;
+  }
+  input, textarea {
+    font-family: inherit; border: 1px solid var(--border); outline: none;
+    transition: border var(--transition);
+  }
+  input:focus, textarea:focus { border-color: var(--primary); }
+
+  /* ============ Auth Container ============ */
+  #auth-container {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+    padding: 20px;
+  }
+  .auth-card {
+    background: var(--surface); border-radius: var(--radius);
+    box-shadow: 0 20px 60px rgba(0,0,0,.2); width: 100%; max-width: 420px;
+    padding: 40px; transition: background var(--transition);
+  }
+  .auth-card h1 { font-size: 1.6rem; text-align: center; color: var(--text); }
+  .auth-card .subtitle {
+    text-align: center; color: var(--text2); font-size: .9rem;
+    margin-top: 4px; margin-bottom: 24px;
+  }
+  .auth-tabs { display: flex; margin-bottom: 24px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .auth-tab {
+    flex: 1; padding: 10px; text-align: center; font-size: .9rem; font-weight: 500;
+    background: var(--surface2); color: var(--text2); transition: all var(--transition);
+  }
+  .auth-tab.active { background: var(--primary); color: #fff; }
+  .auth-tab:not(.active):hover { background: var(--primary-light); }
+
+  .auth-form { display: none; flex-direction: column; gap: 14px; }
+  .auth-form.active { display: flex; }
+  .auth-form input {
+    padding: 12px 14px; border-radius: 8px; font-size: .95rem;
+    background: var(--surface2); color: var(--text); width: 100%;
+  }
+  .auth-form .btn-primary {
+    padding: 12px; border-radius: 8px; font-size: 1rem; font-weight: 600;
+    background: var(--primary); color: #fff; transition: background var(--transition);
+    margin-top: 4px;
+  }
+  .auth-form .btn-primary:hover { background: var(--primary-hover); }
+  .auth-error { color: var(--danger); font-size: .85rem; text-align: center; min-height: 1.2em; }
+
+  /* ============ Dashboard ============ */
+  #dashboard { display: none; min-height: 100vh; }
+  .dash-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 32px; background: var(--surface); border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 10;
+  }
+  .dash-header .brand { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+  .dash-header .brand span { color: var(--primary); }
+  .dash-header .actions { display: flex; align-items: center; gap: 16px; }
+  .dash-header .actions .username { color: var(--text2); font-size: .9rem; }
+  .icon-btn {
+    background: var(--surface2); border-radius: 8px; padding: 8px 10px;
+    font-size: 1.1rem; color: var(--text); transition: background var(--transition);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { background: var(--border); }
+  .btn-outline {
+    padding: 8px 18px; border-radius: 8px; font-size: .85rem; font-weight: 500;
+    background: transparent; color: var(--text); border: 1px solid var(--border);
+    transition: all var(--transition);
+  }
+  .btn-outline:hover { background: var(--surface2); }
+
+  /* ============ Main Layout ============ */
+  .dash-main { max-width: 960px; margin: 0 auto; padding: 32px 24px; display: flex; flex-direction: column; gap: 32px; }
+
+  /* Input Card */
+  .input-card {
+    background: var(--surface); border-radius: var(--radius); padding: 28px;
+    box-shadow: var(--shadow); transition: background var(--transition);
+  }
+  .input-card h2 { font-size: 1.15rem; margin-bottom: 4px; }
+  .input-card p { color: var(--text2); font-size: .9rem; margin-bottom: 16px; }
+  .input-card textarea {
+    width: 100%; min-height: 200px; padding: 14px; border-radius: 8px;
+    font-size: .9rem; line-height: 1.6; resize: vertical; background: var(--surface2);
+    color: var(--text);
+  }
+  .input-card .btn-analyze {
+    margin-top: 14px; padding: 12px 32px; border-radius: 8px; font-size: .95rem;
+    font-weight: 600; background: var(--primary); color: #fff;
+    transition: background var(--transition);
+  }
+  .input-card .btn-analyze:hover { background: var(--primary-hover); }
+  .input-card .btn-analyze:disabled { opacity: .6; cursor: not-allowed; }
+  .loading-spinner {
+    display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3);
+    border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite;
+    vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  #results-section { display: none; }
+  .results-grid { display: flex; flex-direction: column; gap: 24px; }
+
+  /* Score row */
+  .score-row {
+    display: flex; gap: 24px; flex-wrap: wrap;
+    background: var(--surface); border-radius: var(--radius); padding: 28px;
+    box-shadow: var(--shadow); transition: background var(--transition);
+  }
+  .score-circle-wrap { display: flex; flex-direction: column; align-items: center; min-width: 140px; }
+  .score-circle-wrap .label { font-size: .85rem; color: var(--text2); margin-top: 8px; }
+  .score-circle svg { width: 140px; height: 140px; }
+  .score-circle text.score { font-size: 2.2rem; font-weight: 700; }
+
+  .section-scores { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 200px; }
+  .section-score-row { display: flex; align-items: center; gap: 10px; }
+  .section-score-row .name { width: 100px; font-size: .85rem; color: var(--text2); text-align: right; }
+  .section-score-row .bar-bg { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .section-score-row .bar-fill { height: 100%; border-radius: 4px; transition: width .8s ease; }
+  .section-score-row .val { width: 32px; font-size: .8rem; font-weight: 600; color: var(--text); }
+
+  /* Detail cards */
+  .detail-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 640px) { .detail-row { grid-template-columns: 1fr; } }
+  .detail-card {
+    background: var(--surface); border-radius: var(--radius); padding: 24px;
+    box-shadow: var(--shadow); transition: background var(--transition);
+  }
+  .detail-card h3 { font-size: 1rem; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .detail-card ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .detail-card li {
+    padding: 10px 14px; border-radius: 8px; font-size: .88rem; line-height: 1.5;
+  }
+  .strengths-card h3 { color: var(--success); }
+  .strengths-card li { background: var(--success-light); color: var(--success); }
+  .weaknesses-card h3 { color: var(--danger); }
+  .weaknesses-card li { background: var(--danger-light); color: var(--danger); }
+
+  .suggestions-card {
+    background: var(--surface); border-radius: var(--radius); padding: 24px;
+    box-shadow: var(--shadow); transition: background var(--transition);
+  }
+  .suggestions-card h3 { font-size: 1rem; margin-bottom: 14px; color: var(--primary); }
+  .suggestions-card ol { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .suggestions-card li { padding: 6px 0; font-size: .9rem; color: var(--text); }
+
+  .keyword-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 640px) { .keyword-row { grid-template-columns: 1fr; } }
+  .keyword-box {
+    background: var(--surface); border-radius: var(--radius); padding: 20px;
+    box-shadow: var(--shadow); transition: background var(--transition);
+  }
+  .keyword-box h3 { font-size: .95rem; margin-bottom: 12px; }
+  .keyword-box .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .keyword-box .tag {
+    padding: 4px 12px; border-radius: 20px; font-size: .8rem; font-weight: 500;
+  }
+  .keyword-box .tag.found { background: var(--success-light); color: var(--success); }
+  .keyword-box .tag.missing { background: var(--danger-light); color: var(--danger); }
+
+  .format-card {
+    background: var(--surface); border-radius: var(--radius); padding: 20px;
+    box-shadow: var(--shadow); transition: background var(--transition);
+  }
+  .format-card h3 { font-size: .95rem; margin-bottom: 12px; color: var(--warning); }
+  .format-card li { font-size: .88rem; padding: 4px 0; color: var(--text2); }
+
+  /* History */
+  .history-section {
+    background: var(--surface); border-radius: var(--radius); padding: 24px;
+    box-shadow: var(--shadow); transition: background var(--transition);
+  }
+  .history-section h3 { font-size: 1rem; margin-bottom: 16px; }
+  .history-list { display: flex; flex-direction: column; gap: 8px; }
+  .history-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-radius: 8px; background: var(--surface2);
+    cursor: pointer; transition: background var(--transition);
+  }
+  .history-item:hover { background: var(--primary-light); }
+  .history-item .h-score { font-weight: 700; font-size: .9rem; }
+  .history-item .h-date { font-size: .82rem; color: var(--text2); }
+  .history-item .h-preview { font-size: .82rem; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
+  .history-empty { color: var(--text2); font-size: .9rem; text-align: center; padding: 24px; }
+
+  /* ============ Toast ============ */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 12px 24px; border-radius: 8px; font-size: .9rem; font-weight: 500;
+    z-index: 100; opacity: 0; transition: opacity .3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .toast.error { background: var(--danger); color: #fff; }
+  .toast.success { background: var(--success); color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- ==================== AUTH ==================== -->
+<div id="auth-container">
+  <div class="auth-card">
+    <h1>AI 简历优化器</h1>
+    <p class="subtitle">AI 驱动 · 智能分析 · 精准建议</p>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-form="login">登录</button>
+      <button class="auth-tab" data-form="register">注册</button>
+    </div>
+
+    <!-- Login -->
+    <form class="auth-form active" id="login-form">
+      <input type="text"     id="login-username" placeholder="用户名" required autocomplete="username">
+      <input type="password" id="login-password" placeholder="密码" required autocomplete="current-password">
+      <div class="auth-error" id="login-error"></div>
+      <button type="submit" class="btn-primary">登录</button>
+    </form>
+
+    <!-- Register -->
+    <form class="auth-form" id="register-form">
+      <input type="text"     id="reg-username" placeholder="用户名" required autocomplete="off">
+      <input type="email"    id="reg-email"    placeholder="邮箱"    required autocomplete="email">
+      <input type="password" id="reg-password" placeholder="密码" required autocomplete="new-password">
+      <div class="auth-error" id="register-error"></div>
+      <button type="submit" class="btn-primary">注册</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== DASHBOARD ==================== -->
+<div id="dashboard">
+  <header class="dash-header">
+    <div class="brand">AI<span>简历优化</span></div>
+    <div class="actions">
+      <button class="icon-btn" id="theme-toggle" title="Toggle theme">&#9790;</button>
+      <span class="username" id="dash-username"></span>
+      <button class="btn-outline" id="logout-btn">退出</button>
+    </div>
+  </header>
+
+  <main class="dash-main">
+    <!-- Input -->
+    <div class="input-card">
+      <h2>粘贴简历内容</h2>
+      <p>粘贴完整的简历文本，AI 将进行全面的分析和优化建议。</p>
+      <textarea id="resume-input" placeholder="在此粘贴简历文本..."></textarea>
+      <button class="btn-analyze" id="analyze-btn">分析简历</button>
+    </div>
+
+    <!-- Results -->
+    <div id="results-section">
+      <div class="results-grid">
+
+        <!-- Score + Section Scores -->
+        <div class="score-row" id="score-row">
+          <div class="score-circle-wrap">
+            <div class="score-circle">
+              <svg viewBox="0 0 160 160">
+                <circle cx="80" cy="80" r="68" fill="none" stroke="var(--border)" stroke-width="8"/>
+                <circle id="score-arc" cx="80" cy="80" r="68" fill="none"
+                  stroke="var(--primary)" stroke-width="8" stroke-linecap="round"
+                  transform="rotate(-90 80 80)"
+                  stroke-dasharray="427.3" stroke-dashoffset="427.3"/>
+                <text x="80" y="76" text-anchor="middle" dominant-baseline="central"
+                  class="score" fill="currentColor">0</text>
+                <text x="80" y="104" text-anchor="middle" dominant-baseline="central"
+                  font-size="14" fill="var(--text2)">/ 100</text>
+              </svg>
+            </div>
+            <span class="label">Overall Score</span>
+          </div>
+          <div class="section-scores" id="section-scores"></div>
+        </div>
+
+        <!-- Strengths / Weaknesses -->
+        <div class="detail-row">
+          <div class="detail-card strengths-card">
+            <h3>&#10003; Strengths</h3>
+            <ul id="strengths-list"></ul>
+          </div>
+          <div class="detail-card weaknesses-card">
+            <h3>&#9888; Weaknesses</h3>
+            <ul id="weaknesses-list"></ul>
+          </div>
+        </div>
+
+        <!-- Suggestions -->
+        <div class="suggestions-card">
+          <h3>&#128161; Suggestions</h3>
+          <ol id="suggestions-list"></ol>
+        </div>
+
+        <!-- Keywords -->
+        <div class="keyword-row">
+          <div class="keyword-box">
+            <h3>&#9989; Keywords Found</h3>
+            <div class="tags" id="keywords-found"></div>
+          </div>
+          <div class="keyword-box">
+            <h3>&#10060; Missing Keywords</h3>
+            <div class="tags" id="keywords-missing"></div>
+          </div>
+        </div>
+
+        <!-- Format issues -->
+        <div class="format-card">
+          <h3>&#9888; Format Issues</h3>
+          <ul id="format-issues"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="history-section">
+      <h3>&#128214; Analysis History</h3>
+      <div class="history-list" id="history-list">
+        <div class="history-empty">No analyses yet.</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const API = 'http://localhost:8010';
+
+  // ---- DOM refs ----
+  const $ = id => document.getElementById(id);
+  const authContainer = $('auth-container');
+  const dashboard     = $('dashboard');
+  const loginForm     = $('login-form');
+  const registerForm  = $('register-form');
+  const loginError    = $('login-error');
+  const registerError = $('register-error');
+  const dashUsername  = $('dash-username');
+  const resumeInput   = $('resume-input');
+  const analyzeBtn    = $('analyze-btn');
+  const resultsSec    = $('results-section');
+  const scoreArc      = $('score-arc');
+  const sectionScores = $('section-scores');
+  const strengthsList = $('strengths-list');
+  const weaknessesList= $('weaknesses-list');
+  const suggestionsList=$('suggestions-list');
+  const kwFound       = $('keywords-found');
+  const kwMissing     = $('keywords-missing');
+  const formatIssues  = $('format-issues');
+  const historyList   = $('history-list');
+  const toastEl       = $('toast');
+  const themeToggle   = $('theme-toggle');
+
+  // ---- State ----
+  let token   = localStorage.getItem('token');
+  let username= localStorage.getItem('username');
+
+  // ---- Helpers ----
+  function toast(msg, type = 'error') {
+    toastEl.textContent = msg;
+    toastEl.className = `toast ${type} show`;
+    setTimeout(() => toastEl.classList.remove('show'), 3000);
+  }
+
+  function formatDate(iso) {
+    const d = new Date(iso);
+    return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  }
+
+  // ---- Theme ----
+  function getTheme() { return localStorage.getItem('theme') || 'light'; }
+  function setTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('theme', t);
+    themeToggle.textContent = t === 'dark' ? '☀' : '☾';
+  }
+  setTheme(getTheme());
+  themeToggle.addEventListener('click', () => {
+    setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+  });
+
+  // ---- Auth UI ----
+  document.querySelectorAll('.auth-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+      $(tab.dataset.form + '-form').classList.add('active');
+      loginError.textContent = '';
+      registerError.textContent = '';
+    });
+  });
+
+  // ---- Login ----
+  loginForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    loginError.textContent = '';
+    const body = {
+      username: $('login-username').value.trim(),
+      password: $('login-password').value,
+    };
+    try {
+      const res = await fetch(`${API}/auth/login`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) { loginError.textContent = data.detail || '登录失败'; return; }
+      token = data.token; username = data.username;
+      localStorage.setItem('token', token);
+      localStorage.setItem('username', username);
+      enterDashboard();
+    } catch (err) { loginError.textContent = '网络错误'; }
+  });
+
+  // ---- Register ----
+  registerForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    registerError.textContent = '';
+    const body = {
+      username: $('reg-username').value.trim(),
+      email:    $('reg-email').value.trim(),
+      password: $('reg-password').value,
+    };
+    try {
+      const res = await fetch(`${API}/auth/register`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) { registerError.textContent = data.detail || '注册失败'; return; }
+      token = data.token; username = data.username;
+      localStorage.setItem('token', token);
+      localStorage.setItem('username', username);
+      enterDashboard();
+    } catch (err) { registerError.textContent = '网络错误'; }
+  });
+
+  // ---- Logout ----
+  $('logout-btn').addEventListener('click', () => {
+    token = null; username = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    authContainer.style.display = 'flex';
+    dashboard.style.display = 'none';
+    resultsSec.style.display = 'none';
+    resumeInput.value = '';
+  });
+
+  // ---- Enter Dashboard ----
+  function enterDashboard() {
+    authContainer.style.display = 'none';
+    dashboard.style.display = 'block';
+    dashUsername.textContent = username;
+    loadHistory();
+  }
+
+  // Check session on load
+  if (token) enterDashboard();
+
+  // ---- Analyze ----
+  analyzeBtn.addEventListener('click', async () => {
+    const text = resumeInput.value.trim();
+    if (text.length < 20) { toast('请输入至少 20 个字符的简历文本'); return; }
+
+    analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<span class="loading-spinner"></span> Analyzing...';
+
+    try {
+      const res = await fetch(`${API}/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type':'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ resume_text: text }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast(data.detail || 'Analysis failed'); return; }
+      renderResults(data);
+      loadHistory();
+    } catch (err) {
+      toast('Network error – is the server running?');
+    } finally {
+      analyzeBtn.disabled = false;
+      analyzeBtn.textContent = '分析简历';
+    }
+  });
+
+  // ---- Render Results ----
+  function renderResults(data) {
+    resultsSec.style.display = 'block';
+
+    // Score arc
+    const score = Math.round(data.overall_score || 0);
+    const circumference = 2 * Math.PI * 68; // r=68
+    const offset = circumference * (1 - score / 100);
+    scoreArc.setAttribute('stroke-dasharray', circumference);
+    scoreArc.setAttribute('stroke-dashoffset', offset);
+    document.querySelector('.score-circle text.score').textContent = score;
+
+    // Arc color based on score
+    const hue = score >= 80 ? 160 : score >= 60 ? 45 : 0;
+    scoreArc.setAttribute('stroke', `hsl(${hue}, 80%, 55%)`);
+
+    // Section scores
+    const sec = data.section_scores || {};
+    const labels = { contact_info:'Contact', summary:'Summary', experience:'Experience', education:'Education', skills:'Skills' };
+    sectionScores.innerHTML = Object.entries(labels).map(([key, label]) => {
+      const val = sec[key] ?? 0;
+      const color = val >= 80 ? '#10b981' : val >= 60 ? '#f59e0b' : '#ef4444';
+      return `<div class="section-score-row">
+        <span class="name">${label}</span>
+        <div class="bar-bg"><div class="bar-fill" style="width:${val}%;background:${color}"></div></div>
+        <span class="val">${Math.round(val)}</span>
+      </div>`;
+    }).join('');
+
+    // Strengths
+    strengthsList.innerHTML = (data.strengths||[]).map(s => `<li>${esc(s)}</li>`).join('') || '<li style="background:none;color:var(--text2)">No strengths identified.</li>';
+
+    // Weaknesses
+    weaknessesList.innerHTML = (data.weaknesses||[]).map(s => `<li>${esc(s)}</li>`).join('') || '<li style="background:none;color:var(--text2)">No weaknesses identified.</li>';
+
+    // Suggestions
+    suggestionsList.innerHTML = (data.suggestions||[]).map(s => `<li>${esc(s)}</li>`).join('') || '<li style="color:var(--text2)">No suggestions.</li>';
+
+    // Keywords
+    kwFound.innerHTML = (data.keywords_found||[]).map(k => `<span class="tag found">${esc(k)}</span>`).join('') || '<span style="color:var(--text2);font-size:.85rem">None found</span>';
+    kwMissing.innerHTML = (data.keywords_missing||[]).map(k => `<span class="tag missing">${esc(k)}</span>`).join('') || '<span style="color:var(--text2);font-size:.85rem">None missing</span>';
+
+    // Format issues
+    formatIssues.innerHTML = (data.format_issues||[]).map(s => `<li>&bull; ${esc(s)}</li>`).join('') || '<li style="color:var(--text2)">No format issues detected.</li>';
+
+    // Scroll to results
+    resultsSec.scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  // ---- History ----
+  async function loadHistory() {
+    try {
+      const res = await fetch(`${API}/history`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const items = await res.json();
+      if (!items.length) {
+        historyList.innerHTML = '<div class="history-empty">No analyses yet.</div>';
+        return;
+      }
+      historyList.innerHTML = items.map(item => {
+        const s = item.strengths && item.strengths[0] ? item.strengths[0] : '';
+        return `<div class="history-item" data-id="${item.id}">
+          <div>
+            <div class="h-score" style="color:${scoreColor(item.overall_score)}">${Math.round(item.overall_score)}/100</div>
+            <div class="h-date">${formatDate(item.created_at)}</div>
+          </div>
+          <div class="h-preview">${esc(s)}</div>
+        </div>`;
+      }).join('');
+    } catch (_) {}
+  }
+
+  function scoreColor(s) {
+    return s >= 80 ? 'var(--success)' : s >= 60 ? 'var(--warning)' : 'var(--danger)';
+  }
+})();
+</script>
+</body>
+</html>

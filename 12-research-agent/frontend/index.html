@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 研究助手 — 自动化调研报告生成</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js">
+</script>
+<style>
+  /* ============ Reset & Variables ============ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f2ee;
+    --surface: #fffcf9;
+    --surface2: #f0ece7;
+    --text: #2d2a24;
+    --text2: #78726a;
+    --primary: #1a3a4a;
+    --primary-light: #e8edf0;
+    --accent: #8b5a2b;
+    --accent-light: #f5edde;
+    --success: #2d6a4f;
+    --border: #ddd8d0;
+    --shadow: 0 2px 8px rgba(0,0,0,.06);
+    --radius: 10px;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Georgia', 'Times New Roman', serif;
+    --transition: .25s ease;
+  }
+  [data-theme="dark"] {
+    --bg: #16131a;
+    --surface: #1f1c24;
+    --surface2: #2a2632;
+    --text: #e6e0d8;
+    --text2: #9e9890;
+    --primary: #7a9bb5;
+    --primary-light: #1e2832;
+    --accent: #c49a6c;
+    --accent-light: #2a2218;
+    --success: #6a9f83;
+    --border: #35303a;
+    --shadow: 0 2px 8px rgba(0,0,0,.3);
+  }
+
+  html { font-size: 16px; scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    min-height: 100vh;
+    transition: background var(--transition), color var(--transition);
+  }
+  h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; }
+  button {
+    cursor: pointer; font-family: inherit; border: none; outline: none;
+    transition: all var(--transition);
+  }
+  input {
+    font-family: inherit; border: 1px solid var(--border); outline: none;
+    transition: border var(--transition);
+  }
+  input:focus { border-color: var(--accent); }
+
+  /* ============ Layout ============ */
+  .app {
+    max-width: 840px; margin: 0 auto; padding: 40px 24px 80px;
+  }
+
+  /* Header */
+  .app-header {
+    text-align: center; margin-bottom: 40px;
+  }
+  .app-header h1 {
+    font-family: var(--font-serif); font-size: 2.2rem; font-weight: 700;
+    color: var(--text); letter-spacing: -.02em;
+  }
+  .app-header h1 span { color: var(--accent); }
+  .app-header .subtitle {
+    color: var(--text2); font-size: .95rem; margin-top: 6px;
+  }
+  .theme-row {
+    display: flex; justify-content: flex-end; margin-bottom: 8px;
+  }
+  .theme-btn {
+    background: var(--surface2); border-radius: 8px; padding: 6px 14px;
+    font-size: .85rem; color: var(--text2);
+  }
+  .theme-btn:hover { color: var(--text); }
+
+  /* ============ Input Card ============ */
+  .input-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 32px; box-shadow: var(--shadow); margin-bottom: 32px;
+    text-align: center;
+  }
+  .input-card .input-row {
+    display: flex; gap: 12px; max-width: 640px; margin: 0 auto;
+  }
+  .input-card input {
+    flex: 1; padding: 14px 18px; border-radius: 8px; font-size: 1rem;
+    background: var(--surface2); color: var(--text);
+  }
+  .input-card .btn-start {
+    padding: 14px 32px; border-radius: 8px; font-size: 1rem; font-weight: 600;
+    background: var(--primary); color: #fff; white-space: nowrap;
+  }
+  .input-card .btn-start:hover { background: #1f4a5e; }
+  .input-card .btn-start:disabled { opacity: .5; cursor: not-allowed; }
+  .input-note {
+    margin-top: 12px; font-size: .82rem; color: var(--text2);
+  }
+
+  /* ============ Progress ============ */
+  #progress-section { display: none; margin-bottom: 32px; }
+
+  .phase-flow {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; margin-bottom: 20px;
+  }
+  .phase-step {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    position: relative; z-index: 1;
+  }
+  .phase-step .circle {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .75rem; font-weight: 700; text-transform: uppercase;
+    border: 2px solid var(--border); background: var(--surface);
+    color: var(--text2); transition: all var(--transition);
+  }
+  .phase-step.active .circle {
+    border-color: var(--accent); background: var(--accent-light);
+    color: var(--accent); box-shadow: 0 0 0 4px var(--accent-light);
+  }
+  .phase-step.done .circle {
+    border-color: var(--success); background: var(--success);
+    color: #fff;
+  }
+  .phase-step .label {
+    font-size: .72rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .04em; color: var(--text2);
+  }
+  .phase-step.active .label { color: var(--accent); }
+  .phase-step.done .label { color: var(--success); }
+
+  .phase-connector {
+    width: 48px; height: 2px; background: var(--border);
+    margin: 0 4px; margin-bottom: 24px; transition: background var(--transition);
+  }
+  .phase-connector.done { background: var(--success); }
+
+  /* Status message */
+  .status-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 16px 24px; box-shadow: var(--shadow); display: flex;
+    align-items: center; gap: 12px;
+  }
+  .status-spinner {
+    width: 20px; height: 20px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .7s linear infinite; flex-shrink: 0;
+  }
+  .status-card .msg { font-size: .92rem; color: var(--text2); flex: 1; }
+  .status-card.done .status-spinner { display: none; }
+  .status-card.done .msg { color: var(--success); }
+  .status-card .phase-tag {
+    font-size: .7rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; padding: 2px 10px; border-radius: 4px;
+    background: var(--primary-light); color: var(--primary);
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ============ Report ============ */
+  #report-section { display: none; }
+  .report-actions {
+    display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 16px;
+  }
+  .report-actions button {
+    padding: 8px 18px; border-radius: 6px; font-size: .85rem; font-weight: 500;
+    background: var(--surface2); color: var(--text2);
+  }
+  .report-actions button:hover { background: var(--border); color: var(--text); }
+
+  .report-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 40px 44px; box-shadow: var(--shadow);
+    font-family: var(--font-serif); line-height: 1.8;
+    transition: background var(--transition);
+  }
+  .report-card h1, .report-card h2, .report-card h3, .report-card h4 {
+    font-family: var(--font-sans); margin-top: 1.5em; margin-bottom: .5em;
+  }
+  .report-card h2 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: .3em; }
+  .report-card h3 { font-size: 1.15rem; }
+  .report-card p { margin: .6em 0; }
+  .report-card ul, .report-card ol { padding-left: 1.5em; margin: .6em 0; }
+  .report-card li { margin: .2em 0; }
+  .report-card strong { font-weight: 700; }
+  .report-card blockquote {
+    border-left: 3px solid var(--accent); padding-left: 16px;
+    margin: 1em 0; color: var(--text2); font-style: italic;
+  }
+  .report-card a { color: var(--accent); text-decoration: underline; }
+  .report-card hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+  .report-card code {
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: .85em;
+    background: var(--surface2); padding: 2px 6px; border-radius: 3px;
+  }
+  .report-card pre {
+    background: var(--surface2); padding: 16px; border-radius: 8px;
+    overflow-x: auto; font-size: .85rem;
+  }
+  .report-card pre code { background: none; padding: 0; }
+
+  /* ============ Error ============ */
+  .error-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 20px 24px; box-shadow: var(--shadow); margin-bottom: 24px;
+    border-left: 4px solid #c0392b; color: var(--text);
+  }
+
+  /* ============ Toast ============ */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 10px 22px; border-radius: 8px; font-size: .9rem; font-weight: 500;
+    z-index: 100; opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .toast.info { background: var(--primary); color: #fff; }
+
+  /* ============ Responsive ============ */
+  @media (max-width: 640px) {
+    .app { padding: 24px 16px 60px; }
+    .app-header h1 { font-size: 1.6rem; }
+    .input-card .input-row { flex-direction: column; }
+    .phase-flow { flex-wrap: wrap; gap: 8px; }
+    .phase-connector { width: 24px; }
+    .report-card { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Header -->
+  <div class="theme-row">
+    <button class="theme-btn" id="theme-toggle">&#9790; 切换主题</button>
+  </div>
+  <header class="app-header">
+    <h1>AI <span>研究</span>助手</h1>
+    <p class="subtitle">自动化调研管线：规划 → 搜索 → 阅读 → 分析 → 报告</p>
+  </header>
+
+  <!-- Input -->
+  <div class="input-card">
+    <div class="input-row">
+      <input type="text" id="topic-input" placeholder="输入研究主题，例如「量子计算在药物发现中的应用」" autofocus>
+      <button class="btn-start" id="start-btn">开始研究</button>
+    </div>
+    <p class="input-note">使用 GPT-4o + DuckDuckGo 搜索。请确保服务端已配置 <code>OPENAI_API_KEY</code>。</p>
+  </div>
+
+  <!-- Progress -->
+  <div id="progress-section">
+    <div class="phase-flow" id="phase-flow">
+      <div class="phase-step" data-phase="plan">
+        <div class="circle">1</div>
+        <span class="label">规划</span>
+      </div>
+      <div class="phase-connector" data-connector="plan-search"></div>
+      <div class="phase-step" data-phase="search">
+        <div class="circle">2</div>
+        <span class="label">搜索</span>
+      </div>
+      <div class="phase-connector" data-connector="search-read"></div>
+      <div class="phase-step" data-phase="read">
+        <div class="circle">3</div>
+        <span class="label">阅读</span>
+      </div>
+      <div class="phase-connector" data-connector="read-analyze"></div>
+      <div class="phase-step" data-phase="analyze">
+        <div class="circle">4</div>
+        <span class="label">分析</span>
+      </div>
+      <div class="phase-connector" data-connector="analyze-report"></div>
+      <div class="phase-step" data-phase="report">
+        <div class="circle">5</div>
+        <span class="label">报告</span>
+      </div>
+    </div>
+
+    <div class="status-card" id="status-card">
+      <div class="status-spinner"></div>
+      <span class="msg" id="status-msg">正在初始化研究管线...</span>
+      <span class="phase-tag" id="status-phase-tag">规划</span>
+    </div>
+  </div>
+
+  <!-- Report -->
+  <div id="report-section">
+    <div class="report-actions">
+      <button id="copy-btn">&#128203; 复制报告</button>
+      <button id="download-btn">&#128190; 下载 MD</button>
+    </div>
+    <div class="report-card" id="report-content"></div>
+  </div>
+
+  <!-- Error placeholder (injected dynamically) -->
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const API = 'http://localhost:8011';
+  const $ = id => document.getElementById(id);
+
+  // ---- DOM refs ----
+  const topicInput   = $('topic-input');
+  const startBtn     = $('start-btn');
+  const progressSec  = $('progress-section');
+  const reportSec    = $('report-section');
+  const statusMsg    = $('status-msg');
+  const statusCard   = $('status-card');
+  const phaseTag     = $('status-phase-tag');
+  const reportContent= $('report-content');
+  const toastEl      = $('toast');
+  const themeToggle  = $('theme-toggle');
+
+  // ---- State ----
+  let currentReportMd = '';
+
+  // ---- Theme ----
+  function getTheme() { return localStorage.getItem('theme') || 'light'; }
+  function setTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('theme', t);
+    themeToggle.textContent = t === 'dark' ? '☀ 切换主题' : '☀ 切换主题';
+  }
+  setTheme(getTheme());
+  themeToggle.addEventListener('click', () => {
+    setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+  });
+
+  // ---- Helpers ----
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.className = 'toast info show';
+    setTimeout(() => toastEl.classList.remove('show'), 3000);
+  }
+
+  function setPhaseState(phase, state) {
+    const step = document.querySelector(`.phase-step[data-phase="${phase}"]`);
+    if (!step) return;
+    step.classList.remove('active', 'done');
+    step.classList.add(state);
+
+    // Activate the connector that comes before this step
+    const allSteps = document.querySelectorAll('.phase-step');
+    const idx = Array.from(allSteps).indexOf(step);
+    const connectors = document.querySelectorAll('.phase-connector');
+    for (let i = 0; i < idx && i < connectors.length; i++) {
+      connectors[i].classList.add('done');
+    }
+  }
+
+  function resetPhases() {
+    document.querySelectorAll('.phase-step').forEach(s => {
+      s.classList.remove('active', 'done');
+    });
+    document.querySelectorAll('.phase-connector').forEach(c => {
+      c.classList.remove('done');
+    });
+  }
+
+  function showError(msg) {
+    // Remove any existing error
+    const old = document.querySelector('.error-card');
+    if (old) old.remove();
+
+    const div = document.createElement('div');
+    div.className = 'error-card';
+    div.textContent = '⚠ ' + msg;
+    reportSec.before(div);
+  }
+
+  // ---- Start research ----
+  startBtn.addEventListener('click', startResearch);
+  topicInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') startResearch();
+  });
+
+  function startResearch() {
+    const topic = topicInput.value.trim();
+    if (topic.length < 5) { toast('请输入研究主题（至少 5 个字符）'); return; }
+
+    // Clean up previous state
+    const oldError = document.querySelector('.error-card');
+    if (oldError) oldError.remove();
+    reportSec.style.display = 'none';
+    currentReportMd = '';
+    resetPhases();
+
+    // Show progress
+    progressSec.style.display = 'block';
+    statusCard.classList.remove('done');
+    statusMsg.textContent = 'Connecting to research pipeline...';
+    startBtn.disabled = true;
+    startBtn.textContent = '研究中...';
+
+    // SSE connection
+    const evtSource = new EventSourcePolyfill(`${API}/research`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic, max_sources: 15 }),
+    });
+
+    evtSource.onmessage = function (event) {
+      if (event.data === '[DONE]') {
+        evtSource.close();
+        startBtn.disabled = false;
+        startBtn.textContent = '开始研究';
+        statusCard.classList.add('done');
+        statusMsg.textContent = '研究完成！';
+        return;
+      }
+
+      let payload;
+      try { payload = JSON.parse(event.data); } catch (_) { return; }
+
+      const { phase, status, message } = payload;
+
+      if (phase === 'error') {
+        evtSource.close();
+        startBtn.disabled = false;
+        startBtn.textContent = '开始研究';
+        showError(message || 'An unknown error occurred.');
+        return;
+      }
+
+      // Update phase indicator
+      if (status === 'active') {
+        setPhaseState(phase, 'active');
+        phaseTag.textContent = phase.charAt(0).toUpperCase() + phase.slice(1);
+        statusMsg.textContent = message || `${phase} in progress...`;
+        statusCard.classList.remove('done');
+      } else if (status === 'done') {
+        setPhaseState(phase, 'done');
+
+        // If report is complete, render it
+        if (phase === 'report' && payload.report) {
+          currentReportMd = payload.report;
+          reportContent.innerHTML = marked.parse(payload.report);
+          reportSec.style.display = 'block';
+          reportContent.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          statusMsg.textContent = '报告生成完成';
+          statusCard.classList.add('done');
+          toast('研究报告已生成！');
+        } else {
+          statusMsg.textContent = message || `${phase} complete.`;
+        }
+      }
+    };
+
+    evtSource.onerror = function () {
+      evtSource.close();
+      startBtn.disabled = false;
+      startBtn.textContent = '开始研究';
+      showError('Connection lost. Make sure the server is running on port 8011.');
+    };
+  }
+
+  // ---- EventSource for POST ----
+  // Native EventSource only supports GET, so we use a small wrapper
+  function EventSourcePolyfill(url, options) {
+    const self = this;
+    this.listeners = {};
+    this._closed = false;
+
+    fetch(url, {
+      method: options.method || 'POST',
+      headers: options.headers || {},
+      body: options.body || null,
+    }).then(async response => {
+      if (!response.ok) {
+        self._dispatch({ type: 'error', data: `HTTP ${response.status}` });
+        return;
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6).trim();
+            self._dispatch({ type: 'message', data });
+          }
+        }
+      }
+      self._dispatch({ type: 'message', data: '[DONE]' });
+    }).catch(err => {
+      self._dispatch({ type: 'error', data: err.message });
+    });
+
+    this.close = function () { this._closed = true; };
+    this.onmessage = null;
+    this.onerror = null;
+
+    this._dispatch = function (event) {
+      if (this._closed) return;
+      if (event.type === 'message' && this.onmessage) this.onmessage(event);
+      if (event.type === 'error' && this.onerror) this.onerror(event);
+    };
+
+    // Dispatch a synthetic open event
+    setTimeout(() => {
+      // nothing needed
+    }, 0);
+  }
+
+  // ---- Copy & Download ----
+  $('copy-btn').addEventListener('click', async () => {
+    if (!currentReportMd) return;
+    try {
+      await navigator.clipboard.writeText(currentReportMd);
+      toast('报告已复制到剪贴板！');
+    } catch {
+      // fallback
+      const ta = document.createElement('textarea');
+      ta.value = currentReportMd;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast('报告已复制到剪贴板！');
+    }
+  });
+
+  $('download-btn').addEventListener('click', () => {
+    if (!currentReportMd) return;
+    const blob = new Blob([currentReportMd], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const slug = topicInput.value.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40);
+    a.download = `${slug || 'research'}-report.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('报告已下载！');
+  });
+})();
+</script>
+</body>
+</html>

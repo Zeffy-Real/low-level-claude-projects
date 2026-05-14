@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Agent Lab — Planner • Executor • Reviewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Satoshi';src:url(https://cdn.fontshare.com/ttf/satoshi/variable/Satoshi-Variable.ttf) format('truetype');font-weight:400 900;font-display:swap}
+@font-face{font-family:'ClashDisplay';src:url(https://cdn.fontshare.com/ttf/clash-display/variable/ClashDisplay-Variable.ttf) format('truetype');font-weight:400 700;font-display:swap}
+
+:root{
+  --bg:#08090E;
+  --surface:#0F1119;
+  --surface2:#191C28;
+  --surface3:#242840;
+  --border:#2A2E45;
+  --text:#E4E6F0;
+  --text2:#888CA8;
+  --text3:#5A5E7A;
+  --planner:#4A7CFF;
+  --planner-bg:rgba(74,124,255,0.12);
+  --executor:#34D399;
+  --executor-bg:rgba(52,211,153,0.12);
+  --reviewer:#F59E0B;
+  --reviewer-bg:rgba(245,158,11,0.12);
+  --approved:#34D399;
+  --rejected:#EF4444;
+  --pending:#5A5E7A;
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-lg:16px;
+  --shadow:0 8px 60px rgba(0,0,0,0.6);
+  --font-sans:'Satoshi','DM Sans',system-ui,sans-serif;
+  --font-display:'ClashDisplay','Sora',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --ease:0.4s cubic-bezier(0.4,0,0.2,1);
+}
+.light{
+  --bg:#F0F0F5;
+  --surface:#FFFFFF;
+  --surface2:#E8E8F0;
+  --surface3:#D0D0DD;
+  --border:#C8C8D5;
+  --text:#16161E;
+  --text2:#6A6A7E;
+  --text3:#9494A8;
+  --shadow:0 8px 60px rgba(0,0,0,0.08);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans);display:flex;flex-direction:column;transition:background var(--ease),color var(--ease);overflow-x:hidden}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--border);flex-shrink:0}
+header h1{font-family:var(--font-display);font-size:18px;font-weight:600;letter-spacing:-0.5px;display:flex;align-items:center;gap:10px}
+header h1 .badge{font-size:11px;font-weight:500;font-family:var(--font-mono);padding:3px 10px;border-radius:20px;background:var(--surface2);color:var(--text3);border:1px solid var(--border)}
+.header-actions{display:flex;align-items:center;gap:10px}
+.theme-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text2);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all var(--ease)}
+.theme-btn:hover{background:var(--surface2);color:var(--text)}
+
+/* INPUT AREA */
+.input-section{max-width:860px;margin:24px auto 0;width:100%;padding:0 24px}
+.input-wrap{display:flex;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px;transition:border-color var(--ease);position:relative}
+.input-wrap:focus-within{border-color:var(--planner);box-shadow:0 0 0 3px rgba(74,124,255,0.15)}
+.input-wrap textarea{flex:1;background:transparent;border:none;outline:none;resize:none;padding:12px 14px;min-height:52px;max-height:140px;font-family:var(--font-sans);font-size:14px;color:var(--text);line-height:1.5}
+.input-wrap textarea::placeholder{color:var(--text3)}
+.send-btn{width:48px;height:48px;border-radius:var(--radius);border:none;background:var(--planner);color:#fff;cursor:pointer;font-size:20px;transition:all var(--ease);flex-shrink:0;align-self:flex-end}
+.send-btn:hover{filter:brightness(1.15);transform:scale(1.03)}
+.send-btn:disabled{opacity:0.35;cursor:not-allowed;transform:none}
+
+/* MAIN GRID */
+.main{flex:1;max-width:860px;width:100%;margin:0 auto;padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+.main::-webkit-scrollbar{width:4px}
+.main::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+/* EMPTY STATE */
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;opacity:0.6}
+.empty-state .glyph{font-size:48px;font-family:var(--font-display);font-weight:700;background:linear-gradient(135deg,var(--planner),var(--executor));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.empty-state p{color:var(--text2);font-size:14px;max-width:300px}
+
+/* PLAN SECTION */
+.section{margin-bottom:4px}
+.section-header{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.section-header .role-icon{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:var(--font-display)}
+.section-header .role-icon.planner{background:var(--planner-bg);color:var(--planner)}
+.section-header .role-icon.executor{background:var(--executor-bg);color:var(--executor)}
+.section-header .role-icon.reviewer{background:var(--reviewer-bg);color:var(--reviewer)}
+.section-header h2{font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:-0.3px}
+.section-header .count{font-size:12px;font-family:var(--font-mono);color:var(--text3);background:var(--surface2);padding:2px 10px;border-radius:12px}
+
+/* DAG FLOW */
+.dag-flow{display:flex;gap:14px;flex-wrap:wrap;position:relative;padding:8px 0}
+.dag-step{flex:1;min-width:180px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;position:relative;transition:all var(--ease)}
+.dag-step:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.dag-step .order{position:absolute;top:-8px;left:12px;font-family:var(--font-mono);font-size:10px;font-weight:700;background:var(--surface3);color:var(--text2);padding:1px 8px;border-radius:6px;border:1px solid var(--border)}
+.dag-step .desc{font-size:13px;line-height:1.5;margin-top:6px;color:var(--text)}
+.dag-step .deps{font-size:11px;color:var(--text3);margin-top:6px;font-family:var(--font-mono)}
+.dag-arrow{display:flex;align-items:center;color:var(--text3);font-size:18px;padding:0 2px}
+/* DAG lines for visual */
+.dag-flow{position:relative}
+.dag-step.pending{border-left:3px solid var(--pending)}
+.dag-step.approved{border-left:3px solid var(--approved)}
+.dag-step.rejected{border-left:3px solid var(--rejected)}
+.dag-step.executing{border-left:3px solid var(--planner);box-shadow:0 0 20px rgba(74,124,255,0.1)}
+
+/* STEP CARD (executor + reviewer combined) */
+.step-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:all var(--ease)}
+.step-card-header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.step-card-header .step-num{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--text2)}
+.step-card-header .step-title{font-size:13px;font-weight:500;flex:1}
+.step-card-header .status-badge{font-size:11px;font-family:var(--font-mono);padding:3px 10px;border-radius:12px;font-weight:500}
+.status-badge.pending{background:var(--surface3);color:var(--text3)}
+.status-badge.executing{background:var(--planner-bg);color:var(--planner);animation:pulse-bg 1.5s infinite}
+.status-badge.approved{background:var(--executor-bg);color:var(--approved)}
+.status-badge.rejected{background:rgba(239,68,68,0.15);color:var(--rejected)}
+@keyframes pulse-bg{0%,100%{opacity:1}50%{opacity:0.5}}
+
+.step-card-body{padding:14px 16px}
+.step-card-body .exec-result{font-size:13px;line-height:1.6;color:var(--text)}
+.step-card-body .meta{display:flex;gap:16px;margin-top:10px;font-size:11px;font-family:var(--font-mono);color:var(--text3)}
+.review-box{margin-top:10px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--reviewer-bg);border:1px solid rgba(245,158,11,0.2)}
+.review-box .review-label{font-size:11px;font-weight:600;color:var(--reviewer);font-family:var(--font-mono);margin-bottom:4px}
+.review-box .review-text{font-size:13px;color:var(--text);line-height:1.5}
+
+/* FINAL ANSWER */
+.final-answer{background:linear-gradient(135deg,var(--planner-bg),var(--executor-bg));border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px;margin-top:8px}
+.final-answer h3{font-family:var(--font-display);font-size:15px;font-weight:600;margin-bottom:10px;letter-spacing:-0.3px}
+.final-answer .content{font-size:14px;line-height:1.7;color:var(--text)}
+.final-answer .content p{margin-bottom:8px}
+
+/* LOADING SPINNER */
+.loading-overlay{display:flex;align-items:center;justify-content:center;padding:40px;gap:10px;color:var(--text2);font-family:var(--font-mono);font-size:13px}
+.spinner{width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--planner);border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* HIDE */
+.hidden{display:none!important}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.animate-in{animation:fadeUp 0.45s ease-out both}
+.animate-in.d1{animation-delay:0.05s}
+.animate-in.d2{animation-delay:0.1s}
+.animate-in.d3{animation-delay:0.15s}
+.animate-in.d4{animation-delay:0.2s}
+
+/* RESPONSIVE */
+@media(max-width:640px){
+  header{padding:12px 16px}
+  .input-section{padding:0 16px;margin-top:16px}
+  .main{padding:16px}
+  .dag-flow{flex-direction:column}
+  .dag-step{min-width:auto}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ Multi-Agent Lab <span class="badge">Planner → Executor → Reviewer</span></h1>
+  <div class="header-actions">
+    <button class="theme-btn" onclick="toggleTheme()">🌓</button>
+  </div>
+</header>
+
+<div class="input-section">
+  <div class="input-wrap">
+    <textarea id="input" rows="1" placeholder="输入复杂任务，AI 将分解为多步骤协作完成..." onkeydown="if(e=>e.key==='Enter'&&!e.shiftKey){e.preventDefault();submitTask()}" oninput="autoResize(this)"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="submitTask()">→</button>
+  </div>
+</div>
+
+<div class="main" id="main">
+  <div class="empty-state" id="emptyState">
+    <div class="glyph">A/B/C</div>
+    <p>提交一个复杂任务，Planner 会将其分解为多步骤 DAG，Executor 逐一执行，Reviewer 审查质量</p>
+  </div>
+  <div id="resultContainer" class="hidden"></div>
+</div>
+
+<script>
+// ===== STATE =====
+let isProcessing = false;
+
+// ===== API =====
+async function api(url, opts={}) {
+  const res = await fetch('http://localhost:8001' + url, {
+    headers: {'Content-Type':'application/json'},
+    ...opts
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+// ===== SUBMIT =====
+async function submitTask() {
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if (!text || isProcessing) return;
+  isProcessing = true;
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('resultContainer').classList.add('hidden');
+
+  // Show loading
+  document.getElementById('resultContainer').innerHTML = `
+    <div class="loading-overlay"><div class="spinner"></div> AI 正在规划任务...</div>
+  `;
+  document.getElementById('resultContainer').classList.remove('hidden');
+
+  try {
+    const data = await api('/tasks', {method:'POST', body:JSON.stringify({message: text})});
+    renderResult(data);
+  } catch(err) {
+    document.getElementById('resultContainer').innerHTML = `
+      <div style="padding:20px;text-align:center;color:var(--rejected);font-size:14px">
+        ⚠️ 请求失败: ${err.message}
+      </div>
+    `;
+  }
+  isProcessing = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+// ===== RENDER =====
+function renderResult(data) {
+  const container = document.getElementById('resultContainer');
+  let html = '';
+
+  // Plan Section
+  html += `<div class="section animate-in"><div class="section-header">
+    <div class="role-icon planner">P</div>
+    <h2>Plan</h2>
+    <span class="count">${data.steps.length} steps</span>
+  </div>`;
+  if (data.plan) {
+    html += `<p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5">${data.plan}</p>`;
+  }
+  html += `<div class="dag-flow">`;
+  data.steps.forEach((s, i) => {
+    const deps = (s.depends_on && s.depends_on.length) ? `↳ depends on: ${s.depends_on.join(', ')}` : '↳ no dependencies (parallel)';
+    const status = s.status || 'pending';
+    html += `<div class="dag-step ${status} animate-in d${Math.min(i+1,4)}">
+      <div class="order">#${s.order || i+1}</div>
+      <div class="desc">${s.description || '—'}</div>
+      <div class="deps">${deps}</div>
+    </div>`;
+    if (i < data.steps.length - 1) {
+      // Show arrow if next step depends on this one
+      const nextDepends = data.steps[i+1].depends_on || [];
+      if (nextDepends.includes(String(s.order))) {
+        html += `<div class="dag-arrow">↓</div>`;
+      }
+    }
+  });
+  html += `</div></div>`;
+
+  // Execution & Review Section
+  html += `<div class="section animate-in d2"><div class="section-header">
+    <div class="role-icon executor">E</div>
+    <h2>Execution & Review</h2>
+  </div>`;
+
+  data.steps.forEach((s, i) => {
+    const status = s.status || 'pending';
+    const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+    html += `<div class="step-card animate-in d${Math.min(i+1,4)}">
+      <div class="step-card-header">
+        <span class="step-num">STEP ${s.order || i+1}</span>
+        <span class="step-title">${s.description || ''}</span>
+        <span class="status-badge ${status}">${statusLabel}</span>
+      </div>
+      <div class="step-card-body">
+        ${s.result ? `<div class="exec-result">${renderText(s.result)}</div>` : ''}
+        <div class="meta">
+          ${s.duration_ms ? `<span>⏱ ${s.duration_ms}ms</span>` : ''}
+          ${s.retry_count > 0 ? `<span>🔄 retries: ${s.retry_count}</span>` : ''}
+        </div>
+        ${s.review_feedback ? `<div class="review-box">
+          <div class="review-label">✦ REVIEWER FEEDBACK</div>
+          <div class="review-text">${s.review_feedback}</div>
+        </div>` : ''}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Final Answer
+  if (data.final_answer) {
+    html += `<div class="final-answer animate-in d4">
+      <h3>✦ Aggregated Result</h3>
+      <div class="content">${renderText(data.final_answer)}</div>
+    </div>`;
+  }
+
+  container.innerHTML = html;
+  container.classList.remove('hidden');
+}
+
+function renderText(text) {
+  if (!text) return '';
+  let s = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  s = s.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre style="background:var(--surface2);padding:12px;border-radius:8px;overflow-x:auto;font-family:var(--font-mono);font-size:12px;margin:8px 0"><code>$2</code></pre>');
+  s = s.replace(/`([^`]+)`/g, '<code style="background:var(--surface2);padding:2px 6px;border-radius:4px;font-family:var(--font-mono);font-size:12px">$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\n/g, '<br>');
+  return s;
+}
+
+// ===== THEME =====
+let isDark = true;
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.classList.toggle('light', !isDark);
+}
+
+// ===== UTILS =====
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+document.getElementById('input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    submitTask();
+  }
+});
+
+// ===== INIT =====
+fetch('http://localhost:8001/health').catch(() => {});
+</script>
+</body>
+</html>
